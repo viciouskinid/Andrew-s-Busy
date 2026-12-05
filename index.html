@@ -184,7 +184,10 @@ document.getElementById('build').textContent = BUILD_STAMP !== 'unknown'
   function load() {
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (d && Array.isArray(d.timers)) { timers = d.timers; nextId = d.nextId || timers.length + 1; }
+      if (d && Array.isArray(d.timers)) {
+        timers = d.timers; nextId = d.nextId || timers.length + 1;
+        timers.forEach(t => { if (t.done && !t.doneAt) t.doneAt = Date.now(); });   // saved by an older version
+      }
     } catch (e) {}
   }
 
@@ -389,7 +392,7 @@ document.getElementById('build').textContent = BUILD_STAMP !== 'unknown'
       );
       top.append(h, st);
       const time = document.createElement('div'); time.className = 'time';
-      time.textContent = fmt(left(t));
+      time.textContent = clockText(t);
       const bar = document.createElement('div'); bar.className = 'bar';
       const fill = document.createElement('i'); bar.appendChild(fill);
       const acts = document.createElement('div'); acts.className = 'acts';
@@ -402,17 +405,23 @@ document.getElementById('build').textContent = BUILD_STAMP !== 'unknown'
       paint(t);
     });
   }
+  // Once a timer is up, count on from the moment it went off, shown with a minus sign.
+  function clockText(t) {
+    if (!t.done) return fmt(left(t));
+    const over = Math.floor(Math.max(0, Date.now() - t.doneAt) / 1000) * 1000;   // whole seconds elapsed
+    return (over ? '\u2212' : '') + fmt(over);
+  }
   function paint(t) {
     const c = cards.get(t.id); if (!c) return;
     const l = left(t);
-    c.time.textContent = fmt(l);
+    c.time.textContent = clockText(t);
     c.fill.style.width = (t.done ? 0 : Math.min(100, l / t.total * 100)) + '%';
   }
   function tick() {
     let changed = false;
     timers.forEach(t => {
       if (t.endAt && !t.done && Date.now() >= t.endAt) {
-        t.done = true; t.endAt = null; t.left = 0; changed = true;
+        t.done = true; t.doneAt = t.endAt; t.endAt = null; t.left = 0; changed = true;
         say(t.alarm ? `${t.label} is ringing.` : `${t.label} timer is finished.`);
       }
     });
