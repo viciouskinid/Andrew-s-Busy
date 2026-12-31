@@ -119,34 +119,6 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
   d.addEventListener('contextmenu',e=>{if(!e.target.closest(skip))e.preventDefault();});
 })();</script>
 
-<!-- Keep screen awake button -->
-<script>(()=>{
-  const wl=navigator.wakeLock,KEY='busy-awake',held=new Set();
-  let on=true,b=null;
-  try{on=localStorage.getItem(KEY)!=='off';}catch(e){}
-  const paint=()=>{if(!b)return;
-    b.textContent=!wl?'Can’t keep screen on here':!on?'🌙 Screen can sleep':held.size?'☀️ Screen stays on':'Tap to keep screen on';
-    b.setAttribute('aria-pressed',String(on&&held.size>0));};
-  if(wl){
-    const orig=wl.request.bind(wl);
-    // every request, including the page's own, goes through the switch
-    wl.request=async type=>{
-      if(!on)throw new Error('keep awake is off');
-      const s=await orig(type);
-      if(!on){s.release();throw new Error('keep awake is off');}
-      held.add(s);s.addEventListener('release',()=>{held.delete(s);paint();});paint();return s;};
-  }
-  document.addEventListener('DOMContentLoaded',()=>{
-    b=document.createElement('button');b.type='button';b.disabled=!wl;
-    b.style.cssText='flex:none;margin:0;border-radius:0;border-top:1px solid var(--line);background:var(--card)';
-    b.addEventListener('click',()=>{
-      if(on&&held.size){on=false;held.forEach(s=>s.release());}
-      else{on=true;if(!held.size)wl.request('screen').catch(paint);}
-      try{localStorage.setItem(KEY,on?'on':'off');}catch(e){}
-      paint();});
-    document.querySelector('.dock').before(b);paint();
-  });
-})();</script>
 </head>
 <body>
 <main id="list" aria-live="off"></main>
@@ -202,7 +174,7 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 <script>
 /* BUILD STAMP: on EVERY code change set BUILD_STAMP to the current local time (YYYY-MM-DD HH:MM:SS).
    If no clock is available set BUILD_STAMP = 'unknown' and increment BUILD_VERSION; with a clock set BUILD_VERSION = null. */
-const BUILD_STAMP   = '2027-01-01 00:02:34'; // BUILD_STAMP
+const BUILD_STAMP   = '2027-01-01 06:55:55'; // BUILD_STAMP
 const BUILD_VERSION = null;                  // BUILD_VERSION
 const BUILD_NOTE    = 'AI had no clock access — version bumped.';
 </script>
