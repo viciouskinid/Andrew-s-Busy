@@ -99,6 +99,54 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
   #rotate{display:flex;position:fixed;inset:0;z-index:99;background:var(--bg);align-items:center;justify-content:center;text-align:center;padding:24px;font-weight:700;font-size:1.2rem}
 }
 </style>
+<!-- Andrew's Busy add-on: notifications, full screen, keep awake -->
+<!-- Hold for full screen -->
+<style>body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,code,pre,dd{-webkit-user-select:text;user-select:text}</style>
+<script>(()=>{
+  const d=document,skip='input,textarea,select,code,pre,dd,#mic';let at=0,x=0,y=0,timer=0,swallow=0,was=false;
+  const full=()=>!!(d.fullscreenElement||d.webkitFullscreenElement);
+  const flip=()=>{const el=d.documentElement,fn=full()?(d.exitFullscreen||d.webkitExitFullscreen):(el.requestFullscreen||el.webkitRequestFullscreen);
+    if(fn){const r=fn.call(full()?d:el);if(r&&r.catch)r.catch(()=>{});}};
+  const stop=()=>{at=0;clearTimeout(timer);};
+  d.addEventListener('pointerdown',e=>{stop();if(!e.isPrimary||e.button||e.target.closest(skip))return;at=Date.now();x=e.clientX;y=e.clientY;was=full();
+    // act while the finger is still down; browsers may refuse to ENTER full screen until it lifts
+    timer=setTimeout(()=>{navigator.vibrate&&navigator.vibrate(30);if(was||(navigator.userActivation&&navigator.userActivation.isActive))flip();},800);},true);
+  d.addEventListener('pointermove',e=>{if(at&&Math.hypot(e.clientX-x,e.clientY-y)>12)stop();},true);
+  d.addEventListener('pointercancel',stop,true);
+  d.addEventListener('pointerup',()=>{const held=at&&Date.now()-at>=800;stop();
+    if(held){swallow=Date.now()+500;if(full()===was)flip();}},true);
+  d.addEventListener('click',e=>{if(Date.now()<swallow){e.preventDefault();e.stopPropagation();}},true);
+  d.addEventListener('contextmenu',e=>{if(!e.target.closest(skip))e.preventDefault();});
+})();</script>
+
+<!-- Keep screen awake button -->
+<script>(()=>{
+  const wl=navigator.wakeLock,KEY='busy-awake',held=new Set();
+  let on=true,b=null;
+  try{on=localStorage.getItem(KEY)!=='off';}catch(e){}
+  const paint=()=>{if(!b)return;
+    b.textContent=!wl?'Can’t keep screen on here':!on?'🌙 Screen can sleep':held.size?'☀️ Screen stays on':'Tap to keep screen on';
+    b.setAttribute('aria-pressed',String(on&&held.size>0));};
+  if(wl){
+    const orig=wl.request.bind(wl);
+    // every request, including the page's own, goes through the switch
+    wl.request=async type=>{
+      if(!on)throw new Error('keep awake is off');
+      const s=await orig(type);
+      if(!on){s.release();throw new Error('keep awake is off');}
+      held.add(s);s.addEventListener('release',()=>{held.delete(s);paint();});paint();return s;};
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    b=document.createElement('button');b.type='button';b.disabled=!wl;
+    b.style.cssText='flex:none;margin:0;border-radius:0;border-top:1px solid var(--line);background:var(--card)';
+    b.addEventListener('click',()=>{
+      if(on&&held.size){on=false;held.forEach(s=>s.release());}
+      else{on=true;if(!held.size)wl.request('screen').catch(paint);}
+      try{localStorage.setItem(KEY,on?'on':'off');}catch(e){}
+      paint();});
+    document.querySelector('.dock').before(b);paint();
+  });
+})();</script>
 </head>
 <body>
 <main id="list" aria-live="off"></main>
@@ -154,7 +202,7 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 <script>
 /* BUILD STAMP: on EVERY code change set BUILD_STAMP to the current local time (YYYY-MM-DD HH:MM:SS).
    If no clock is available set BUILD_STAMP = 'unknown' and increment BUILD_VERSION; with a clock set BUILD_VERSION = null. */
-const BUILD_STAMP   = '2026-11-19 22:16:42'; // BUILD_STAMP
+const BUILD_STAMP   = '2027-01-01 00:02:34'; // BUILD_STAMP
 const BUILD_VERSION = null;                  // BUILD_VERSION
 const BUILD_NOTE    = 'AI had no clock access — version bumped.';
 </script>
